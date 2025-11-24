@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CNN Image Similarity Universe</title>
+    <script src="//unpkg.com/3d-force-graph"></script>
+    <script src="//unpkg.com/three"></script>
+    <script src="//unpkg.com/three-spritetext"></script>
+    <style>
+        :root {
+            --bg-color: #050505;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --accent: #646cff;
+            --text: #ffffff;
+        }
+        body { 
+            margin: 0; 
+            background-color: var(--bg-color); 
+            color: var(--text); 
+            font-family: 'Inter', sans-serif; 
+            overflow: hidden; 
+        }
+        #graph-container { 
+            width: 100vw; 
+            height: 100vh; 
+        }
+        
+        /* UI Overlay */
+        .overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 300px;
+            padding: 20px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+            transition: transform 0.3s ease;
+        }
+        
+        h1 {
+            font-size: 1.2rem;
+            margin: 0 0 15px 0;
+            font-weight: 600;
+            background: linear-gradient(90deg, #fff, #aaa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+            color: #aaa;
+        }
+
+        /* Upload Button */
+        .upload-btn {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            text-align: center;
+            transition: background 0.2s;
+        }
+        .upload-btn:hover { background: #535bf2; }
+        input[type="file"] { display: none; }
+
+        /* Slider */
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+        }
+
+        /* Stats */
+        .stats {
+            font-size: 0.75rem;
+            color: #888;
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Loading Overlay */
+        #loading {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            display: none;
+        }
+        .spinner {
+            width: 40px; height: 40px;
+            border: 4px solid var(--glass-border);
+            border-top: 4px solid var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Tooltip */
+        .node-tooltip {
+            background: rgba(0,0,0,0.8) !important;
+            padding: 8px !important;
+            border-radius: 4px !important;
+            border: 1px solid #333 !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading"><div class="spinner"></div></div>
+    
+    <div class="overlay">
+        <h1>Neural Similarity Graph</h1>
+        
+        <div class="control-group">
+            <label>Upload Images</label>
+            <label for="file-upload" class="upload-btn">Select Images</label>
+            <input id="file-upload" type="file" multiple accept="image/*">
+        </div>
+
+        <div class="control-group">
+            <label>Similarity Threshold: <span id="threshold-val">0.6</span></label>
+            <input type="range" id="threshold" min="0" max="1" step="0.05" value="0.6">
+        </div>
+
+        <div class="control-group">
+            <button id="refresh-btn" class="upload-btn" style="background: #333;">Refresh Graph</button>
+        </div>
+
+        <div class="stats">
+            <span id="node-count">0 Nodes</span>
+            <span id="edge-count">0 Edges</span>
+        </div>
+    </div>
+
+    <div id="graph-container"></div>
+
+    <script>
+        const Graph = ForceGraph3D()
+            (document.getElementById('graph-container'))
+            .backgroundColor('#050505')
+            .nodeLabel('id')
+            .nodeThreeObject(node => {
+                // Use sprites for images
+                const imgTexture = new THREE.TextureLoader().load(`/images/${node.id}`);
+                const material = new THREE.SpriteMaterial({ map: imgTexture });
+                const sprite = new THREE.Sprite(material);
+                sprite.scale.set(20, 20, 1);
+                return sprite;
+            })
+            .linkWidth(link => link.value * 2)
+            .linkColor(() => 'rgba(100, 108, 255, 0.4)')
+            .linkOpacity(0.5);
+
+        // State
+        let currentThreshold = 0.6;
+
+        // Fetch Data
+        async function loadGraph() {
+            try {
+                const res = await fetch(`/graph-data?threshold=${currentThreshold}`);
+                const data = await res.json();
+                
+                Graph.graphData(data);
+                
+                // Update stats
+                document.getElementById('node-count').innerText = `${data.nodes.length} Nodes`;
+                document.getElementById('edge-count').innerText = `${data.links.length} Edges`;
+            } catch (e) {
+                console.error("Failed to load graph:", e);
+            }
+        }
+
+        // Upload Handler
+        document.getElementById('file-upload').addEventListener('change', async (e) => {
+            const files = e.target.files;
+            if (!files.length) return;
+
+            document.getElementById('loading').style.display = 'flex';
+            
+            const formData = new FormData();
+            for (let i = 0; i < files.length; i++) {
+                formData.append('files', files[i]);
+            }
+
+            try {
+                const res = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await res.json();
+                console.log(result);
+                await loadGraph();
+            } catch (err) {
+                alert("Upload failed");
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        });
+
+        // Threshold Slider
+        document.getElementById('threshold').addEventListener('input', (e) => {
+            currentThreshold = e.target.value;
+            document.getElementById('threshold-val').innerText = currentThreshold;
+        });
+        
+        document.getElementById('threshold').addEventListener('change', () => {
+            loadGraph();
+        });
+
+        document.getElementById('refresh-btn').addEventListener('click', loadGraph);
+
+        // Initial load
+        loadGraph();
+        
+        // Window resize
+        window.addEventListener('resize', () => {
+            Graph.width(window.innerWidth);
+            Graph.height(window.innerHeight);
+        });
+    </script>
+</body>
+</html>

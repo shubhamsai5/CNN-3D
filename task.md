@@ -1,0 +1,26 @@
+# Task List: CNN Image Similarity Force Graph
+
+- [x] **Project Setup & Planning** <!-- id: 0 -->
+    - [x] Create implementation plan <!-- id: 1 -->
+    - [x] Initialize git repository <!-- id: 2 -->
+    - [x] Set up project structure (backend/frontend) <!-- id: 3 -->
+- [x] **Backend Development (FastAPI + PyTorch)** <!-- id: 4 -->
+    - [x] Setup Python environment and dependencies (FastAPI, PyTorch, Pillow, Scikit-learn) <!-- id: 5 -->
+    - [x] Implement Feature Extractor (ResNet50/MobileNet) <!-- id: 6 -->
+    - [x] Implement Image Processing & Embedding generation <!-- id: 7 -->
+    - [x] Implement Similarity Calculation (Cosine Similarity) <!-- id: 8 -->
+    - [x] Create API endpoints (`/upload`, `/graph-data`, `/health`) <!-- id: 9 -->
+- [x] **Frontend Development (React)** <!-- id: 10 -->
+    - [x] Initialize React app (Vite) <!-- id: 11 -->
+    - [x] Install dependencies (react-force-graph, axios, tailwindcss) <!-- id: 12 -->
+    - [x] Create Layout and UI components <!-- id: 13 -->
+    - [x] Implement Force Graph Visualization component <!-- id: 14 -->
+    - [x] Implement Image Upload & Real-time update <!-- id: 15 -->
+- [x] **Integration & Refinement** <!-- id: 16 -->
+    - [x] Connect Frontend to Backend <!-- id: 17 -->
+    - [x] Test with sample dataset <!-- id: 18 -->
+    - [x] Optimize graph performance <!-- id: 19 -->
+- [x] **Deployment** <!-- id: 20 -->
+    - [x] Create Dockerfile <!-- id: 21 -->
+    - [x] Create deployment guide/scripts <!-- id: 22 -->
+    - [x] Verify deployment readiness <!-- id: 23 -->
